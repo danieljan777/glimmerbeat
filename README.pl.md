@@ -1,0 +1,34 @@
+# Glimmerbeat — wizualizator muzyki dla Linuxa
+
+![Otchłań, pierwszy efekt Glimmerbeat: świetlne pierścienie wirujące w ciemność w rytm muzyki](docs/media/abyss.webp)
+
+**Glimmerbeat zamienia to, co gra komputer, w hipnotyczne widowisko świetlne w rytm muzyki.** Spotify, przeglądarka, odtwarzacz: jeśli to słychać, program to narysuje. Bez wczytywania plików, bez konta, bez mikrofonu.
+
+[English](README.md)
+
+- Przechwytuje dźwięk systemowy przez PipeWire; mikrofon tylko na Twoje życzenie.
+- Efekt **Otchłań**; kolejne (świetliki, fajerwerki, zorza) oraz Windows i Android są w planach.
+- Ochrona przed błyskami, której nie da się wyłączyć.
+- Czułość, opóźnienie obrazu (dla słuchawek Bluetooth), trzy poziomy jakości, pełny ekran.
+- Interfejs po polsku i angielsku.
+
+## Uruchomienie
+
+Potrzebny jest Linux z PipeWire i Rust 1.95 lub nowszy ([rustup](https://rustup.rs)). Na Debianie i Ubuntu:
+
+```bash
+sudo apt install build-essential pkg-config libasound2-dev libpipewire-0.3-dev libclang-dev
+git clone https://github.com/danieljan777/glimmerbeat.git
+cd glimmerbeat
+cargo run --release -p glimmerbeat
+```
+
+Porusz myszą, żeby wysunąć pasek. `F` włącza pełny ekran, `Esc` z niego wychodzi.
+
+## Uwaga o światłoczułości
+
+Program wyświetla ruchome obrazy pulsujące w rytm muzyki. Ogranicza tempo rozjaśniania ekranu, ale to tylko zmniejszenie ryzyka, **nie gwarancja medyczna**. Przy padaczce światłoczułej lub złym samopoczuciu nie używaj programu.
+
+## Licencja
+
+[MIT](LICENSE)

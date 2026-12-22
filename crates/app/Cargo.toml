@@ -1,0 +1,21 @@
+[package]
+name = "glimmerbeat"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+glimmerbeat-audio = { path = "../audio" }
+glimmerbeat-analysis = { path = "../analysis" }
+glimmerbeat-effects = { path = "../effects" }
+wgpu = "30.0"
+winit = "0.30"
+pollster = "1.0"
+egui = { version = "0.38", features = ["default_fonts"] }
+egui-wgpu = "0.38"
+egui-winit = "0.38"
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+directories = "6"
+sys-locale = "0.3"
+zbus = "5"

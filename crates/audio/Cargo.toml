@@ -1,0 +1,12 @@
+[package]
+name = "glimmerbeat-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+cpal = { version = "0.18.2", features = ["pipewire"] }
+rtrb = "0.4"
+
+[dev-dependencies]
+glimmerbeat-analysis = { path = "../analysis" }
