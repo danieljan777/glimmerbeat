@@ -10,13 +10,16 @@ mod common;
 
 use common::*;
 use glimmerbeat_analysis::AudioFeatures;
-use glimmerbeat_effects::{Effect, Quality, abyss::Abyss, post::PostChain, stardust::Stardust};
+use glimmerbeat_effects::{Effect, Quality, abyss::Abyss, post::PostChain, sky::NightSky, stardust::Stardust};
 use std::io::Write;
 
 fn main() {
     let gpu = gpu();
     if std::env::args().any(|a| a == "--stardust") {
         return dancer(&gpu);
+    }
+    if std::env::args().any(|a| a == "--sky") {
+        return sky(&gpu);
     }
     let animate = std::env::args().any(|a| a == "--frames");
     let size = if animate { [960, 540] } else { [1920, 1080] };
@@ -115,4 +118,162 @@ fn dancer(gpu: &Gpu) {
     png.set_depth(png::BitDepth::Eight);
     png.write_header().and_then(|mut w| w.write_image_data(&sheet)).expect("write png");
     println!("target/stardust.png");
+}
+
+/// A made-up beat at 112 BPM for the sky's pictures.
+fn sky_music(frame: u32, bass: f32) -> AudioFeatures {
+    let beat = frame as f32 / 60.0 * 112.0 / 60.0;
+    let kick = (-beat.fract() * 5.0).exp();
+    AudioFeatures {
+        bass: bass * (0.4 + 0.6 * kick),
+        high: 0.5,
+        tone: 0.55,
+        beat: if frame.is_multiple_of(32) { 0.8 } else { 0.0 },
+        ..sound(bass)
+    }
+}
+
+/// `--sky`: a sheet of the night sky through the post chain, target/sky.png.
+/// Top row: the three views. Below: a change of view, the aurora on a strong
+/// bass, and a silent sky.
+/// With `--frames` as well: twelve seconds of raw 960x540 RGBA at 20 fps:
+/// cargo run --release -p glimmerbeat-effects --example snapshot -- --sky --frames |
+///   ffmpeg -f rawvideo -pix_fmt rgba -s 960x540 -r 20 -i - -loop 0 -quality 65 docs/media/night-sky.webp
+/// With `--time`: average frame times at 2560x1440.
+fn sky(gpu: &Gpu) {
+    if std::env::args().any(|a| a == "--time") {
+        return sky_times(gpu);
+    }
+    if std::env::args().any(|a| a == "--frames") {
+        return sky_animation(gpu);
+    }
+    let size = [960u32, 540];
+    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let row = size[0] as usize * 4;
+    let mut sheet = vec![0u8; row * 3 * size[1] as usize * 2];
+    // (view, frames into the next change, bass, silent)
+    let shots = [(0, 0, 0.5, false), (1, 0, 0.6, false), (2, 0, 0.5, false), (0, 120, 0.5, false), (2, 0, 1.0, false), (2, 0, 0.0, true)];
+    for (shot, (view, into, bass, silent)) in shots.into_iter().enumerate() {
+        let mut night = NightSky::new(&gpu.device, 42, Quality::Medium);
+        let mut post = PostChain::new(&gpu.device, format, size, Quality::Medium);
+        let out = texture(gpu, size, format);
+        let target = out.create_view(&Default::default());
+        let mut frame = 0;
+        let mut draw = |night: &mut NightSky, features: AudioFeatures| {
+            night.update(&features, 1.0 / 60.0);
+            let mut encoder = gpu.device.create_command_encoder(&Default::default());
+            night.render(&gpu.queue, &mut encoder, post.scene_view(), size);
+            post.render(&gpu.queue, &mut encoder, &target, 1.0 / 60.0);
+            gpu.queue.submit([encoder.finish()]);
+        };
+        for _ in 0..view {
+            for _ in 0..906 {
+                frame += 1;
+                draw(&mut night, sky_music(frame, bass));
+            }
+            draw(&mut night, AudioFeatures { surge: 1.0, ..sky_music(frame, bass) });
+        }
+        // Long enough to have faded in, or for the sky to fall quiet.
+        for _ in 0..if into > 0 { 906 } else { 600 } {
+            frame += 1;
+            draw(&mut night, sky_music(frame, bass));
+        }
+        if into > 0 {
+            draw(&mut night, AudioFeatures { surge: 1.0, ..sky_music(frame, bass) });
+            for _ in 0..into {
+                frame += 1;
+                draw(&mut night, sky_music(frame, bass));
+            }
+        }
+        if silent {
+            for _ in 0..900 {
+                draw(&mut night, AudioFeatures { silent: true, ..Default::default() });
+            }
+        }
+        for (y, line) in read_bytes(gpu, &out, 4).chunks(row).enumerate() {
+            let at = (shot / 3 * size[1] as usize + y) * row * 3 + shot % 3 * row;
+            sheet[at..at + row].copy_from_slice(line);
+        }
+    }
+    write_png("target/sky.png", [size[0] * 3, size[1] * 2], &sheet);
+}
+
+/// Twelve seconds for the README: stars, then the Milky Way, then the aurora.
+fn sky_animation(gpu: &Gpu) {
+    let size = [960u32, 540];
+    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let mut night = NightSky::new(&gpu.device, 42, Quality::Medium);
+    let mut post = PostChain::new(&gpu.device, format, size, Quality::Medium);
+    let out = texture(gpu, size, format);
+    let view = out.create_view(&Default::default());
+    // Enough sound before the first picture that a surge may change the view.
+    const LEAD: u32 = 1140;
+    // Two six-second pieces: a view may change only every fifteen seconds, so
+    // the wait between them is not recorded.
+    for frame in 1..=LEAD + 1260 {
+        let surge = if frame == LEAD + 120 || frame == LEAD + 120 + 910 { 0.8 } else { 0.0 };
+        night.update(&AudioFeatures { surge, ..sky_music(frame, 0.7) }, 1.0 / 60.0);
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        night.render(&gpu.queue, &mut encoder, post.scene_view(), size);
+        post.render(&gpu.queue, &mut encoder, &view, 1.0 / 60.0);
+        gpu.queue.submit([encoder.finish()]);
+        let recorded = (LEAD..LEAD + 360).contains(&frame) || frame >= LEAD + 900;
+        if recorded && frame % 3 == 0 {
+            std::io::stdout().write_all(&read_bytes(gpu, &out, 4)).expect("write frame");
+        }
+    }
+}
+
+/// Average frame time of one effect at 2560x1440, with the post chain.
+fn time(gpu: &Gpu, effect: &mut dyn Effect, quality: Quality, features: impl Fn(u32) -> AudioFeatures) -> f32 {
+    let size = [2560u32, 1440];
+    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let mut post = PostChain::new(&gpu.device, format, size, quality);
+    let out = texture(gpu, size, format);
+    let view = out.create_view(&Default::default());
+    let mut draw = |frame: u32| {
+        effect.update(&features(frame), 1.0 / 60.0);
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        effect.render(&gpu.queue, &mut encoder, post.scene_view(), size);
+        post.render(&gpu.queue, &mut encoder, &view, 1.0 / 60.0);
+        gpu.queue.submit([encoder.finish()]);
+    };
+    let wait = || gpu.device.poll(wgpu::PollType::wait_indefinitely()).expect("GPU poll failed");
+    (0..20).for_each(&mut draw);
+    wait();
+    let start = std::time::Instant::now();
+    for frame in 20..80 {
+        draw(frame);
+        wait();
+    }
+    start.elapsed().as_secs_f32() * 1000.0 / 60.0
+}
+
+fn sky_times(gpu: &Gpu) {
+    let music = |frame| sky_music(frame, 0.6);
+    for quality in [Quality::Medium, Quality::High] {
+        println!("{quality:?}");
+        let mut abyss = Abyss::new(&gpu.device, 42);
+        (0..600).for_each(|f| abyss.update(&music(f), 1.0 / 60.0));
+        println!("  abyss        {:.1} ms", time(gpu, &mut abyss, quality, music));
+        // (name, changes of view made, seconds waited after the last)
+        for (name, changes, wait) in [("stars", 0, 5.0), ("milky way", 1, 5.0), ("aurora", 2, 5.0), ("way>aurora", 2, 0.7)] {
+            let mut night = NightSky::new(&gpu.device, 42, quality);
+            for change in 0..changes {
+                (0..906).for_each(|f| night.update(&music(f), 1.0 / 60.0));
+                night.update(&AudioFeatures { surge: 1.0, ..music(change) }, 1.0 / 60.0);
+            }
+            (0..(wait * 60.0) as u32).for_each(|f| night.update(&music(f), 1.0 / 60.0));
+            println!("  {name:12} {:.1} ms", time(gpu, &mut night, quality, music));
+        }
+    }
+}
+
+fn write_png(path: &str, size: [u32; 2], pixels: &[u8]) {
+    let file = std::fs::File::create(path).expect("create the image");
+    let mut png = png::Encoder::new(file, size[0], size[1]);
+    png.set_color(png::ColorType::Rgba);
+    png.set_depth(png::BitDepth::Eight);
+    png.write_header().and_then(|mut w| w.write_image_data(pixels)).expect("write png");
+    println!("{path}");
 }

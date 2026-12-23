@@ -14,7 +14,7 @@ pub use placement::Placement;
 pub use show::Show;
 
 use crate::{Effect, EffectId, Quality, SCENE_FORMAT};
-use body::Rng;
+pub(crate) use body::Rng;
 use glimmerbeat_analysis::AudioFeatures;
 use state::StardustState;
 use std::f32::consts::TAU;

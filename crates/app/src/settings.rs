@@ -55,7 +55,12 @@ impl Settings {
             delay_ms: self.delay_ms,
             quality: quality.into(),
             language: self.language,
-            effect: if self.effect == EffectId::Stardust { "stardust" } else { "abyss" }.into(),
+            effect: match self.effect {
+                EffectId::Stardust => "stardust",
+                EffectId::NightSky => "night-sky",
+                _ => "abyss",
+            }
+            .into(),
         }
     }
 
@@ -75,7 +80,11 @@ impl Settings {
                 _ => Quality::Medium,
             },
             language: file.language,
-            effect: if file.effect == "stardust" { EffectId::Stardust } else { EffectId::Abyss },
+            effect: match file.effect.as_str() {
+                "stardust" => EffectId::Stardust,
+                "night-sky" => EffectId::NightSky,
+                _ => EffectId::Abyss,
+            },
         }
     }
 

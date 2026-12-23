@@ -16,6 +16,9 @@ pub fn gpu() -> Gpu {
 pub fn gpu_on(backends: wgpu::Backends) -> Gpu {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = backends;
+    // Tests make many devices at once, and the Vulkan loader can crash while
+    // another thread names an object. The names are for debugging only.
+    descriptor.flags |= wgpu::InstanceFlags::DISCARD_HAL_LABELS;
     let instance = wgpu::Instance::new(descriptor);
     let adapter = pollster::block_on(instance.request_adapter(&Default::default()))
         .expect("no GPU adapter: rendering tests cannot run");

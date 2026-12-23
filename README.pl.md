@@ -8,11 +8,14 @@
 
 - Przechwytuje dźwięk systemowy przez PipeWire; mikrofon tylko na Twoje życzenie.
 - Efekt **Otchłań** (klawisz `1`).
+- Efekt **Nocne niebo** (klawisz `4`): gwiazdy, Droga Mleczna i zorza nad ciemnymi wzgórzami, przenikające jedna w drugą. Bas powiększa gwiazdy i wydłuża zorzę, uderzenia wysyłają przez niebo falę światła, a czasem spadającą gwiazdę; w ciszy zostaje spokojna, błękitna noc.
 - Efekt **Gwiezdny pył** (klawisz `5`): tancerka z tysięcy świecących pikseli tańczy w tempie muzyki ruchami nagranymi od prawdziwych tancerzy, rozsypuje się przy skoku głośności i opada w pył w ciszy.
-- Kolejne efekty (świetliki, fajerwerki, zorza) oraz Windows i Android są w planach.
+- Kolejne efekty (świetliki, fajerwerki) oraz Windows i Android są w planach.
 - Ochrona przed błyskami, której nie da się wyłączyć.
 - Czułość, opóźnienie obrazu (dla słuchawek Bluetooth), trzy poziomy jakości, pełny ekran.
 - Interfejs po polsku i angielsku.
+
+![Nocne niebo: gwiazdy, Droga Mleczna i zorza](docs/media/night-sky.webp)
 
 ![Gwiezdny pył: tancerka z pikseli](docs/media/stardust.webp)
 

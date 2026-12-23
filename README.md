@@ -10,15 +10,18 @@
 
 - **Listens to system audio** through PipeWire. The microphone is opened only if you choose it.
 - **Abyss**, an endless spiral tunnel: bass thickens and brightens the rings, mids ripple their edges, highs throw sparks, and the colour follows the tone of the sound.
+- **Night sky**: stars, the Milky Way and an aurora over dark hills, fading from one into the next. Bass swells the stars and lengthens the aurora, beats send a ring of light across and sometimes a shooting star, and silence leaves a calm blue night.
 - **Stardust**, a dancer made of thousands of glowing pixels: she moves to the tempo of the music using real dancers' motion capture, bursts into a cloud when the sound surges and settles into dust in silence.
 - **Flash limiter** that cannot be switched off.
 - Sensitivity, picture delay (for Bluetooth headphones), three quality levels, full screen.
 - English and Polish interface.
 - Written in Rust on `wgpu`: Vulkan, with an OpenGL fallback.
 
+![Night sky: stars, then the Milky Way, then the aurora](docs/media/night-sky.webp)
+
 ![Stardust, the pixel dancer, bursting into a cloud and gathering again](docs/media/stardust.webp)
 
-Fireflies, Fireworks and Aurora are planned, and so are Windows and Android. Stardust finds the beat in music with a clear rhythm; expect her steps to follow it closely rather than perfectly.
+Fireflies and Fireworks are planned, and so are Windows and Android. Stardust finds the beat in music with a clear rhythm; expect her steps to follow it closely rather than perfectly.
 
 ## Install
 
@@ -42,6 +45,7 @@ Move the mouse to bring up the bar. It hides after 3 seconds.
 | Key | Action |
 |---|---|
 | `1` | Abyss |
+| `4` | Night sky |
 | `5` | Stardust |
 | `F` | full screen on or off |
 | `Esc` | leave full screen |
@@ -75,7 +79,7 @@ The rendering tests need a graphics adapter (a software one such as Mesa's lavap
 |---|---|
 | `crates/audio` | captures sound |
 | `crates/analysis` | bands, beats, tempo, loudness |
-| `crates/effects` | Abyss, Stardust, bloom, flash limiter |
+| `crates/effects` | Abyss, Night sky, Stardust, bloom, flash limiter |
 | `crates/app` | window, controls, settings |
 
 ## Acknowledgments

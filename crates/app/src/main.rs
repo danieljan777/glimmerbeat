@@ -9,7 +9,7 @@ use glimmerbeat::{
     ui::{Action, BarVisibility, SlowHint, Ui, key_action},
 };
 use glimmerbeat_analysis::FeatureDelay;
-use glimmerbeat_effects::{Effect, EffectId, abyss::Abyss, post::PostChain, stardust::Stardust};
+use glimmerbeat_effects::{Effect, EffectId, abyss::Abyss, post::PostChain, sky::NightSky, stardust::Stardust};
 use std::{path::PathBuf, process::ExitCode, sync::Arc, time::Duration, time::Instant};
 use winit::{
     application::ApplicationHandler,
@@ -50,6 +50,7 @@ struct Running {
     window: Arc<Window>,
     gpu: Gpu,
     abyss: Abyss,
+    sky: NightSky,
     /// `None` if the dancer could not be loaded.
     stardust: Option<Stardust>,
     post: PostChain,
@@ -87,6 +88,7 @@ impl Running {
         let features = self.settings.apply(delayed);
         let effect: &mut dyn Effect = match &mut self.stardust {
             Some(stardust) if self.settings.effect == EffectId::Stardust => stardust,
+            _ if self.settings.effect == EffectId::NightSky => &mut self.sky,
             _ => &mut self.abyss,
         };
         effect.update(&features, dt);
@@ -109,6 +111,7 @@ impl Running {
         });
         if quality != self.settings.quality {
             self.post.set_quality(&self.gpu.device, self.settings.quality);
+            self.sky.set_quality(self.settings.quality);
             if let Some(stardust) = &mut self.stardust {
                 stardust.set_quality(&self.gpu.device, self.settings.quality);
             }
@@ -135,7 +138,7 @@ impl Running {
             Action::ToggleFullscreen => self.set_fullscreen(self.window.fullscreen().is_none()),
             Action::LeaveFullscreen => self.set_fullscreen(false),
             Action::SelectEffect(effect) => {
-                let available = effect == EffectId::Abyss || self.stardust.is_some();
+                let available = effect != EffectId::Stardust || self.stardust.is_some();
                 if available && effect != self.settings.effect {
                     self.settings.effect = effect;
                     self.unsaved = Some(Instant::now());
@@ -208,6 +211,7 @@ impl ApplicationHandler for App {
         ui.stardust_available = stardust.is_some();
         self.running = Some(Running {
             abyss: Abyss::new(&gpu.device, seed),
+            sky: NightSky::new(&gpu.device, seed, settings.quality),
             stardust,
             post: PostChain::new(&gpu.device, gpu.config.format, size, settings.quality),
             overlay: Overlay::new(&window, &gpu),

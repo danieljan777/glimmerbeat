@@ -78,3 +78,11 @@ fn unknown_effect_falls_back_to_abyss() {
     assert_eq!(Settings::load(&file("effect", Some("effect = \"stardust\""))).effect, EffectId::Stardust);
     assert_eq!(Settings::load(&file("noeffect", Some("effect = \"lava\""))).effect, EffectId::Abyss);
 }
+
+#[test]
+fn night_sky_is_remembered() {
+    assert_eq!(Settings::load(&file("sky", Some("effect = \"night-sky\""))).effect, EffectId::NightSky);
+    let path = file("sky-saved", None);
+    Settings { effect: EffectId::NightSky, ..Settings::default() }.save(&path).unwrap();
+    assert_eq!(Settings::load(&path).effect, EffectId::NightSky);
+}

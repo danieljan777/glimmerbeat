@@ -23,6 +23,7 @@ impl Language {
 pub enum Text {
     Abyss,
     Stardust,
+    NightSky,
     Sound,
     System,
     Microphone,
@@ -49,6 +50,7 @@ pub fn tr(lang: self::Language, text: Text) -> &'static str {
     let (english, polish) = match text {
         Text::Abyss => ("Abyss", "Otchłań"),
         Text::Stardust => ("Stardust", "Gwiezdny pył"),
+        Text::NightSky => ("Night sky", "Nocne niebo"),
         Text::Sound => ("Sound", "Dźwięk"),
         Text::System => ("system", "systemowy"),
         Text::Microphone => ("microphone", "mikrofon"),

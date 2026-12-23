@@ -39,6 +39,7 @@ pub fn key_action(key: &Key) -> Option<Action> {
         Key::Named(NamedKey::Escape) => Some(Action::LeaveFullscreen),
         Key::Character(c) => match c.as_str() {
             "1" => Some(Action::SelectEffect(EffectId::Abyss)),
+            "4" => Some(Action::SelectEffect(EffectId::NightSky)),
             "5" => Some(Action::SelectEffect(EffectId::Stardust)),
             "f" | "F" => Some(Action::ToggleFullscreen),
             _ => None,
@@ -50,6 +51,7 @@ pub fn key_action(key: &Key) -> Option<Action> {
 fn effect_name(effect: EffectId) -> Text {
     match effect {
         EffectId::Stardust => Text::Stardust,
+        EffectId::NightSky => Text::NightSky,
         _ => Text::Abyss,
     }
 }
@@ -119,7 +121,7 @@ impl Ui {
                             egui::ComboBox::from_id_salt("effect")
                                 .selected_text(t(effect_name(settings.effect)))
                                 .show_ui(ui, |ui| {
-                                    let mut effects = vec![EffectId::Abyss];
+                                    let mut effects = vec![EffectId::Abyss, EffectId::NightSky];
                                     if self.stardust_available {
                                         effects.push(EffectId::Stardust);
                                     }
