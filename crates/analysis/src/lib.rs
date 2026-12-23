@@ -2,9 +2,11 @@
 
 mod delay;
 mod onset;
+mod tempo;
 pub use delay::FeatureDelay;
 
 use onset::Onsets;
+use tempo::Tempo;
 use realfft::{RealFftPlanner, RealToComplex, num_complex::Complex};
 use std::{f32::consts::TAU, sync::Arc};
 
@@ -28,6 +30,10 @@ pub struct AudioFeatures {
     pub beat: f32,
     pub surge: f32,
     pub silent: bool,
+    /// Beats per minute, 0 while there is no clear rhythm.
+    pub tempo: f32,
+    /// Position within the beat, 0 on the beat.
+    pub beat_phase: f32,
 }
 
 /// Highest value seen in roughly the last ten seconds.
@@ -63,6 +69,7 @@ pub struct Analyzer {
     rms_peak: RecentPeak,
     quiet_for: f32,
     onsets: Onsets,
+    tempo: Tempo,
     bass_bins: Vec<f32>,
     out: AudioFeatures,
 }
@@ -83,6 +90,7 @@ impl Analyzer {
             rms_peak: RecentPeak::default(),
             quiet_for: SILENCE_AFTER,
             onsets: Onsets::default(),
+            tempo: Tempo::default(),
             bass_bins: Vec::new(),
             out: AudioFeatures { silent: true, ..Default::default() },
         }
@@ -161,6 +169,7 @@ impl Analyzer {
         o.silent = silent;
         o.beat = beat;
         o.surge = surge;
+        (o.tempo, o.beat_phase) = self.tempo.update(self.onsets.attack(), silent, dt);
         *o
     }
 }

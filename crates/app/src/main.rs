@@ -9,7 +9,7 @@ use glimmerbeat::{
     ui::{Action, BarVisibility, SlowHint, Ui, key_action},
 };
 use glimmerbeat_analysis::FeatureDelay;
-use glimmerbeat_effects::{Effect, abyss::Abyss, post::PostChain};
+use glimmerbeat_effects::{Effect, EffectId, abyss::Abyss, post::PostChain, stardust::Stardust};
 use std::{path::PathBuf, process::ExitCode, sync::Arc, time::Duration, time::Instant};
 use winit::{
     application::ApplicationHandler,
@@ -50,6 +50,8 @@ struct Running {
     window: Arc<Window>,
     gpu: Gpu,
     abyss: Abyss,
+    /// `None` if the dancer could not be loaded.
+    stardust: Option<Stardust>,
     post: PostChain,
     audio: AudioControl,
     delay: FeatureDelay,
@@ -82,12 +84,17 @@ impl Running {
         let features = self.audio.tick(seconds, dt);
         self.delay.push(seconds, features);
         let delayed = self.delay.sample(seconds, f64::from(self.settings.delay_ms) / 1000.0);
-        self.abyss.update(&self.settings.apply(delayed), dt);
+        let features = self.settings.apply(delayed);
+        let effect: &mut dyn Effect = match &mut self.stardust {
+            Some(stardust) if self.settings.effect == EffectId::Stardust => stardust,
+            _ => &mut self.abyss,
+        };
+        effect.update(&features, dt);
         self.ui.slow_hint |= self.hint.update(dt, self.settings.quality);
 
         let view = frame.texture.create_view(&Default::default());
         let mut encoder = self.gpu.device.create_command_encoder(&Default::default());
-        self.abyss.render(&self.gpu.queue, &mut encoder, self.post.scene_view(), size);
+        effect.render(&self.gpu.queue, &mut encoder, self.post.scene_view(), size);
         self.post.render(&self.gpu.queue, &mut encoder, &view, dt);
 
         self.ui.bar_visible = self.bar.is_visible(seconds, self.ui.busy);
@@ -102,6 +109,9 @@ impl Running {
         });
         if quality != self.settings.quality {
             self.post.set_quality(&self.gpu.device, self.settings.quality);
+            if let Some(stardust) = &mut self.stardust {
+                stardust.set_quality(&self.gpu.device, self.settings.quality);
+            }
         }
         self.gpu.queue.submit([encoder.finish()]);
         self.window.pre_present_notify();
@@ -124,8 +134,13 @@ impl Running {
             Action::SelectSource(kind) => self.audio.select(kind),
             Action::ToggleFullscreen => self.set_fullscreen(self.window.fullscreen().is_none()),
             Action::LeaveFullscreen => self.set_fullscreen(false),
-            // Abyss is the only effect so far.
-            Action::SelectEffect(_) => {}
+            Action::SelectEffect(effect) => {
+                let available = effect == EffectId::Abyss || self.stardust.is_some();
+                if available && effect != self.settings.effect {
+                    self.settings.effect = effect;
+                    self.unsaved = Some(Instant::now());
+                }
+            }
             Action::SettingsChanged => self.unsaved = Some(Instant::now()),
         }
     }
@@ -185,11 +200,18 @@ impl ApplicationHandler for App {
         let settings_path = Settings::path();
         let settings = settings_path.as_deref().map(Settings::load).unwrap_or_default();
         let system_language = Language::from_locale(sys_locale::get_locale().as_deref());
+        let seed = std::process::id().into();
+        let stardust = Stardust::new(&gpu.device, seed, settings.quality)
+            .inspect_err(|error| eprintln!("Glimmerbeat: no dancer: {error}"))
+            .ok();
+        let mut ui = Ui::new(system_language);
+        ui.stardust_available = stardust.is_some();
         self.running = Some(Running {
-            abyss: Abyss::new(&gpu.device, std::process::id().into()),
+            abyss: Abyss::new(&gpu.device, seed),
+            stardust,
             post: PostChain::new(&gpu.device, gpu.config.format, size, settings.quality),
             overlay: Overlay::new(&window, &gpu),
-            ui: Ui::new(system_language),
+            ui,
             bar: BarVisibility::default(),
             hint: SlowHint::default(),
             inhibitor: Inhibitor::default(),

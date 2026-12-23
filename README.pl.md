@@ -7,10 +7,14 @@
 [English](README.md)
 
 - Przechwytuje dźwięk systemowy przez PipeWire; mikrofon tylko na Twoje życzenie.
-- Efekt **Otchłań**; kolejne (świetliki, fajerwerki, zorza) oraz Windows i Android są w planach.
+- Efekt **Otchłań** (klawisz `1`).
+- Efekt **Gwiezdny pył** (klawisz `5`): tancerka z tysięcy świecących pikseli tańczy w tempie muzyki ruchami nagranymi od prawdziwych tancerzy, rozsypuje się przy skoku głośności i opada w pył w ciszy.
+- Kolejne efekty (świetliki, fajerwerki, zorza) oraz Windows i Android są w planach.
 - Ochrona przed błyskami, której nie da się wyłączyć.
 - Czułość, opóźnienie obrazu (dla słuchawek Bluetooth), trzy poziomy jakości, pełny ekran.
 - Interfejs po polsku i angielsku.
+
+![Gwiezdny pył: tancerka z pikseli](docs/media/stardust.webp)
 
 ## Uruchomienie
 
@@ -28,6 +32,10 @@ Porusz myszą, żeby wysunąć pasek. `F` włącza pełny ekran, `Esc` z niego w
 ## Uwaga o światłoczułości
 
 Program wyświetla ruchome obrazy pulsujące w rytm muzyki. Ogranicza tempo rozjaśniania ekranu, ale to tylko zmniejszenie ryzyka, **nie gwarancja medyczna**. Przy padaczce światłoczułej lub złym samopoczuciu nie używaj programu.
+
+## Podziękowania
+
+Ruchy tancerki pochodzą z bazy [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu), utworzonej dzięki finansowaniu NSF EIA-0196217; konwersja BVH: Bruce Hahne. Szczegóły: [SOURCES.md](crates/effects/assets/SOURCES.md).
 
 ## Licencja
 

@@ -2,6 +2,7 @@
 
 pub mod abyss;
 pub mod post;
+pub mod stardust;
 
 use glimmerbeat_analysis::AudioFeatures;
 
@@ -13,6 +14,7 @@ pub enum EffectId {
     Fireflies,
     Fireworks,
     Aurora,
+    Stardust,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

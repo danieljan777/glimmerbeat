@@ -2,7 +2,7 @@
 
 use crate::i18n::Language;
 use glimmerbeat_analysis::AudioFeatures;
-use glimmerbeat_effects::Quality;
+use glimmerbeat_effects::{EffectId, Quality};
 use serde::{Deserialize, Serialize};
 use std::{io, path::Path, path::PathBuf};
 
@@ -13,11 +13,12 @@ pub struct Settings {
     pub quality: Quality,
     /// `None` follows the system.
     pub language: Option<Language>,
+    pub effect: EffectId,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { sensitivity: 1.0, delay_ms: 0, quality: Quality::Medium, language: None }
+        Self { sensitivity: 1.0, delay_ms: 0, quality: Quality::Medium, language: None, effect: EffectId::Abyss }
     }
 }
 
@@ -29,6 +30,7 @@ struct File {
     quality: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     language: Option<Language>,
+    effect: String,
 }
 
 impl Default for File {
@@ -53,6 +55,7 @@ impl Settings {
             delay_ms: self.delay_ms,
             quality: quality.into(),
             language: self.language,
+            effect: if self.effect == EffectId::Stardust { "stardust" } else { "abyss" }.into(),
         }
     }
 
@@ -72,6 +75,7 @@ impl Settings {
                 _ => Quality::Medium,
             },
             language: file.language,
+            effect: if file.effect == "stardust" { EffectId::Stardust } else { EffectId::Abyss },
         }
     }
 

@@ -25,6 +25,7 @@ fn keys_map_to_actions() {
     assert_eq!(key("f"), Some(Action::ToggleFullscreen));
     assert_eq!(key("F"), Some(Action::ToggleFullscreen));
     assert_eq!(key_action(&Key::Named(NamedKey::Escape)), Some(Action::LeaveFullscreen));
+    assert_eq!(key("5"), Some(Action::SelectEffect(EffectId::Stardust)));
     assert_eq!(key("2"), None);
 }
 

@@ -22,6 +22,7 @@ impl Language {
 #[derive(Clone, Copy)]
 pub enum Text {
     Abyss,
+    Stardust,
     Sound,
     System,
     Microphone,
@@ -47,6 +48,7 @@ pub fn tr(lang: self::Language, text: Text) -> &'static str {
     use self::Language::{English, Polish};
     let (english, polish) = match text {
         Text::Abyss => ("Abyss", "Otchłań"),
+        Text::Stardust => ("Stardust", "Gwiezdny pył"),
         Text::Sound => ("Sound", "Dźwięk"),
         Text::System => ("system", "systemowy"),
         Text::Microphone => ("microphone", "mikrofon"),

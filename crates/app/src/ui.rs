@@ -39,10 +39,18 @@ pub fn key_action(key: &Key) -> Option<Action> {
         Key::Named(NamedKey::Escape) => Some(Action::LeaveFullscreen),
         Key::Character(c) => match c.as_str() {
             "1" => Some(Action::SelectEffect(EffectId::Abyss)),
+            "5" => Some(Action::SelectEffect(EffectId::Stardust)),
             "f" | "F" => Some(Action::ToggleFullscreen),
             _ => None,
         },
         _ => None,
+    }
+}
+
+fn effect_name(effect: EffectId) -> Text {
+    match effect {
+        EffectId::Stardust => Text::Stardust,
+        _ => Text::Abyss,
     }
 }
 
@@ -82,12 +90,14 @@ pub struct Ui {
     pub slow_hint: bool,
     /// Set while drawing: something is under the pointer or open.
     pub busy: bool,
+    /// False if the dancer's motions could not be loaded.
+    pub stardust_available: bool,
     settings_open: bool,
 }
 
 impl Ui {
     pub fn new(system_language: Language) -> Self {
-        Self { system_language, bar_visible: false, slow_hint: false, busy: false, settings_open: false }
+        Self { system_language, bar_visible: false, slow_hint: false, busy: false, stardust_available: true, settings_open: false }
     }
 
     pub fn show(&mut self, ctx: &egui::Context, settings: &mut Settings, status: &AudioStatus) -> Vec<Action> {
@@ -107,10 +117,17 @@ impl Ui {
                     egui::Frame::popup(ui.style()).show(ui, |ui| {
                         ui.horizontal(|ui| {
                             egui::ComboBox::from_id_salt("effect")
-                                .selected_text(t(Text::Abyss))
+                                .selected_text(t(effect_name(settings.effect)))
                                 .show_ui(ui, |ui| {
-                                    if ui.selectable_label(true, t(Text::Abyss)).clicked() {
-                                        actions.push(Action::SelectEffect(EffectId::Abyss));
+                                    let mut effects = vec![EffectId::Abyss];
+                                    if self.stardust_available {
+                                        effects.push(EffectId::Stardust);
+                                    }
+                                    for effect in effects {
+                                        let chosen = effect == settings.effect;
+                                        if ui.selectable_label(chosen, t(effect_name(effect))).clicked() {
+                                            actions.push(Action::SelectEffect(effect));
+                                        }
                                     }
                                 });
                             ui.label(t(Text::Sound));

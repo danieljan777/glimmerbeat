@@ -38,7 +38,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let db = 10.0 * (power / count.max(1) as f32).max(1e-10).log10();
         let level = bar((db + 60.0) / 60.0);
         let mark = if beat { "●" } else { " " };
-        println!("{level} {db:6.1} dB  bass {}  mid {}  high {}  {mark}", bar(f.bass), bar(f.mid), bar(f.high));
+        println!("{level} {db:6.1} dB  bass {}  mid {}  high {}  {mark}  {:3.0} BPM", bar(f.bass), bar(f.mid), bar(f.high), f.tempo);
         (power, count, beat) = (0.0, 0, false);
     }
 }

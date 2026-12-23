@@ -1,7 +1,7 @@
 use glimmerbeat::i18n::Language;
 use glimmerbeat::settings::Settings;
 use glimmerbeat_analysis::AudioFeatures;
-use glimmerbeat_effects::Quality;
+use glimmerbeat_effects::{EffectId, Quality};
 use std::path::PathBuf;
 
 fn file(name: &str, content: Option<&str>) -> PathBuf {
@@ -23,6 +23,7 @@ fn round_trip() {
         delay_ms: 180,
         quality: Quality::High,
         language: Some(Language::Polish),
+        effect: EffectId::Stardust,
     };
     settings.save(&path).unwrap();
     assert_eq!(Settings::load(&path), settings);
@@ -69,4 +70,11 @@ fn sensitivity_scales_and_stays_within_one() {
     let settings = Settings { sensitivity: 2.0, ..Default::default() };
     let out = settings.apply(AudioFeatures { bass: 0.3, mid: 0.8, high: 0.1, loudness: 0.5, tone: 0.4, ..Default::default() });
     assert_eq!((out.bass, out.mid, out.high, out.loudness, out.tone), (0.6, 1.0, 0.2, 1.0, 0.4));
+}
+
+#[test]
+fn unknown_effect_falls_back_to_abyss() {
+    assert_eq!(Settings::default().effect, EffectId::Abyss);
+    assert_eq!(Settings::load(&file("effect", Some("effect = \"stardust\""))).effect, EffectId::Stardust);
+    assert_eq!(Settings::load(&file("noeffect", Some("effect = \"lava\""))).effect, EffectId::Abyss);
 }

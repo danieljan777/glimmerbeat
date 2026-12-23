@@ -10,11 +10,14 @@ mod common;
 
 use common::*;
 use glimmerbeat_analysis::AudioFeatures;
-use glimmerbeat_effects::{Effect, Quality, abyss::Abyss, post::PostChain};
+use glimmerbeat_effects::{Effect, Quality, abyss::Abyss, post::PostChain, stardust::Stardust};
 use std::io::Write;
 
 fn main() {
     let gpu = gpu();
+    if std::env::args().any(|a| a == "--stardust") {
+        return dancer(&gpu);
+    }
     let animate = std::env::args().any(|a| a == "--frames");
     let size = if animate { [960, 540] } else { [1920, 1080] };
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
@@ -55,4 +58,61 @@ fn main() {
         .and_then(|mut w| w.write_image_data(&read_bytes(&gpu, &out, 4)))
         .expect("write png");
     println!("target/abyss.png");
+}
+
+/// `--stardust`: a sheet of six moments of the effect, target/stardust.png.
+/// With `--frames` as well: nine seconds of raw 960x540 RGBA at 20 fps for the README:
+/// cargo run --release -p glimmerbeat-effects --example snapshot -- --stardust --frames |
+///   ffmpeg -f rawvideo -pix_fmt rgba -s 960x540 -r 20 -i - -loop 0 -quality 70 docs/media/stardust.webp
+fn dancer(gpu: &Gpu) {
+    const COLUMNS: usize = 3;
+    let animate = std::env::args().any(|a| a == "--frames");
+    let size = if animate { [960u32, 540] } else { [640, 720] };
+    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let mut dancer = Stardust::new(&gpu.device, 42, Quality::Medium).expect("bundled motions");
+    let mut post = PostChain::new(&gpu.device, format, size, Quality::Medium);
+    let out = texture(gpu, size, format);
+    let view = out.create_view(&Default::default());
+    let row = size[0] as usize * 4;
+    let mut sheet = vec![0u8; row * COLUMNS * size[1] as usize * 2];
+    let mut shot = 0;
+    // Dancing, bursting, gathering, sparks, falling, dust.
+    let shots = [200, 320, 385, 560, 700, 800];
+    let total = if animate { 90 + 9 * 60 } else { 800 };
+    for frame in 1..=total {
+        let features = AudioFeatures {
+            tone: 0.55,
+            high: if !animate && (460..640).contains(&frame) || animate && frame > 480 { 0.95 } else { 0.4 },
+            surge: if frame == if animate { 270 } else { 300 } { 0.8 } else { 0.0 },
+            silent: !animate && frame > 650,
+            tempo: if animate { 112.0 } else { 0.0 },
+            beat_phase: (frame as f32 / 60.0 * 112.0 / 60.0).fract(),
+            ..sound(0.5)
+        };
+        dancer.update(&features, 1.0 / 60.0);
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        dancer.render(&gpu.queue, &mut encoder, post.scene_view(), size);
+        post.render(&gpu.queue, &mut encoder, &view, 1.0 / 60.0);
+        gpu.queue.submit([encoder.finish()]);
+        if animate {
+            if frame > 90 && frame % 3 == 0 {
+                std::io::stdout().write_all(&read_bytes(gpu, &out, 4)).expect("write frame");
+            }
+        } else if shots.contains(&frame) {
+            for (y, line) in read_bytes(gpu, &out, 4).chunks(row).enumerate() {
+                let at = (shot / COLUMNS * size[1] as usize + y) * row * COLUMNS + shot % COLUMNS * row;
+                sheet[at..at + row].copy_from_slice(line);
+            }
+            shot += 1;
+        }
+    }
+    if animate {
+        return;
+    }
+    let file = std::fs::File::create("target/stardust.png").expect("create target/stardust.png");
+    let mut png = png::Encoder::new(file, size[0] * COLUMNS as u32, size[1] * 2);
+    png.set_color(png::ColorType::Rgba);
+    png.set_depth(png::BitDepth::Eight);
+    png.write_header().and_then(|mut w| w.write_image_data(&sheet)).expect("write png");
+    println!("target/stardust.png");
 }

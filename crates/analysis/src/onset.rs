@@ -15,6 +15,7 @@ pub(crate) struct Onsets {
     rms: VecDeque<(f64, f32)>,
     last_beat: Option<f64>,
     last_surge: Option<f64>,
+    attack: f32,
 }
 
 fn mean(values: impl Iterator<Item = f32>) -> f32 {
@@ -39,6 +40,7 @@ impl Onsets {
         sorted.sort_unstable_by(f32::total_cmp);
         let median = sorted.get(sorted.len() / 2).copied().unwrap_or(0.0);
         self.flux.push_back((self.now, flux));
+        self.attack = (flux - median).max(0.0);
 
         let gap_ok = self.last_beat.is_none_or(|t| self.now - t >= MIN_BEAT_GAP);
         if gap_ok && flux > median * 1.5 + 0.25 {
@@ -47,6 +49,11 @@ impl Onsets {
         } else {
             0.0
         }
+    }
+
+    /// How far the latest bass attack stands above the usual.
+    pub(crate) fn attack(&self) -> f32 {
+        self.attack
     }
 
     pub(crate) fn surge(&mut self, rms: f32, silence: f32) -> f32 {
