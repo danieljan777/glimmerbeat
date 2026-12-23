@@ -86,3 +86,15 @@ fn night_sky_is_remembered() {
     Settings { effect: EffectId::NightSky, ..Settings::default() }.save(&path).unwrap();
     assert_eq!(Settings::load(&path).effect, EffectId::NightSky);
 }
+
+#[test]
+fn the_new_effects_are_remembered() {
+    let effects = [("fireflies", EffectId::Fireflies), ("fireworks", EffectId::Fireworks), ("ripples", EffectId::Ripples), ("tunnel", EffectId::Tunnel), ("kaleidoscope", EffectId::Kaleidoscope), ("maze", EffectId::Maze)];
+    for (name, effect) in effects {
+        let written = format!("effect = \"{name}\"");
+        assert_eq!(Settings::load(&file(name, Some(&written))).effect, effect);
+        let path = file(&format!("{name}-saved"), None);
+        Settings { effect, ..Settings::default() }.save(&path).unwrap();
+        assert_eq!(Settings::load(&path).effect, effect);
+    }
+}

@@ -77,9 +77,13 @@ fn scatter(seed: u64) -> Vec<Star> {
     stars
 }
 
-/// Side of a cloud block in pixels.
+/// The soft clouds are worked out about this finely and then smoothly
+/// enlarged; stars and hills are drawn at the window's own resolution.
+const CLOUD_HEIGHT: u32 = 360;
+
+/// Screen pixels to one cloud texel, along each side.
 fn block(height: u32) -> u32 {
-    ((height as f32 * 0.005).round() as u32).max(2)
+    height.div_ceil(CLOUD_HEIGHT).max(2)
 }
 
 pub struct NightSky {
@@ -91,6 +95,7 @@ pub struct NightSky {
     uniforms: wgpu::Buffer,
     bindings: wgpu::BindGroup,
     cloud_layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
     /// The cloud texture, made for the window size it was last drawn at.
     canvas: Option<([u32; 2], wgpu::TextureView, wgpu::BindGroup)>,
     field: wgpu::Buffer,
@@ -134,12 +139,22 @@ impl NightSky {
                 binding: 0,
                 visibility: wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
                     view_dimension: wgpu::TextureViewDimension::D2,
                     multisampled: false,
                 },
                 count: None,
+            }, wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
             }],
+        });
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
         });
         let pipeline_layout = |groups: &[Option<&wgpu::BindGroupLayout>]| {
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -211,6 +226,7 @@ impl NightSky {
             uniforms,
             bindings,
             cloud_layout,
+            sampler,
             canvas: None,
             field,
             count: list.len() as u32,
@@ -219,10 +235,6 @@ impl NightSky {
             bass: 0.0,
             high: 0.0,
         }
-    }
-
-    pub fn set_quality(&mut self, quality: Quality) {
-        self.octaves = octaves(quality);
     }
 
     fn canvas(&self, size: [u32; 2]) -> ([u32; 2], wgpu::TextureView, wgpu::BindGroup) {
@@ -245,7 +257,10 @@ impl NightSky {
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
             layout: &self.cloud_layout,
-            entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }],
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.sampler) },
+            ],
         });
         (size, view, group)
     }
@@ -267,6 +282,10 @@ fn pass<'a>(encoder: &'a mut wgpu::CommandEncoder, target: &wgpu::TextureView) -
 impl Effect for NightSky {
     fn id(&self) -> EffectId {
         EffectId::NightSky
+    }
+
+    fn set_quality(&mut self, _: &wgpu::Device, quality: Quality) {
+        self.octaves = octaves(quality);
     }
 
     fn update(&mut self, features: &AudioFeatures, dt: f32) {

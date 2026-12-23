@@ -110,3 +110,32 @@ fn delay_keeps_skipped_beats() {
     assert_eq!(d.sample(1.3, 0.0).beat, 0.9);
     assert_eq!(d.sample(1.4, 0.0).beat, 0.0);
 }
+
+/// Beat strengths of the same thumps at a given number of updates a second.
+fn strengths(rate: usize) -> Vec<f32> {
+    let mut a = Analyzer::new(RATE);
+    let signal = taps(0.5);
+    let (mut sent, mut found) = (0, Vec::new());
+    for frame in 1..=rate * 10 {
+        let until = frame * RATE as usize / rate;
+        let buf: Vec<f32> = (sent..until).map(|i| signal(i as f32 / RATE as f32)).collect();
+        sent = until;
+        a.push(&buf);
+        let f = a.update(1.0 / rate as f32);
+        if f.beat > 0.0 && frame > rate * 2 {
+            found.push(f.beat);
+        }
+    }
+    found
+}
+
+#[test]
+fn beats_do_not_depend_on_the_screen_refresh_rate() {
+    let mean = |v: &[f32]| v.iter().sum::<f32>() / v.len() as f32;
+    let at_60 = strengths(60);
+    for rate in [75, 120, 144, 165] {
+        let other = strengths(rate);
+        assert_eq!(other.len(), at_60.len(), "{rate}");
+        assert!(mean(&other) > 0.75 * mean(&at_60), "{rate}: {} {}", mean(&other), mean(&at_60));
+    }
+}

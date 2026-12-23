@@ -79,7 +79,7 @@ fn any_window_shape() {
 }
 
 #[test]
-fn stars_stay_square() {
+fn stars_are_as_wide_as_tall() {
     let gpu = gpu();
     let mut sky = NightSky::new(&gpu.device, 42, Quality::Medium);
     run(&mut sky, sound(0.0), 1.0);
@@ -111,6 +111,63 @@ fn stars_stay_square() {
     }
     assert!(groups >= 20, "{groups}");
     assert!(square * 10 >= groups * 9, "{square} of {groups}");
+}
+
+/// A square fills its box; a round star leaves the corners out.
+#[test]
+fn stars_are_round_on_a_4k_screen() {
+    let gpu = gpu();
+    let mut sky = NightSky::new(&gpu.device, 42, Quality::Medium);
+    run(&mut sky, sound(0.8), 1.0);
+    let pixels = frame(&gpu, &mut sky, [3840, 2160]);
+    let w = 3840usize;
+    let bright = |i: usize| light(&pixels[i]) > 0.3;
+    let mut seen = vec![false; w * 1000];
+    let mut fills = Vec::new();
+    for start in 0..w * 1000 {
+        if seen[start] || !bright(start) {
+            continue;
+        }
+        seen[start] = true;
+        let mut todo = vec![start];
+        let (mut left, mut right, mut top, mut bottom, mut size) = (w, 0, 1000, 0, 0);
+        while let Some(i) = todo.pop() {
+            let (x, y) = (i % w, i / w);
+            (left, right, top, bottom, size) = (left.min(x), right.max(x), top.min(y), bottom.max(y), size + 1);
+            let near = [(x > 0).then(|| i - 1), (x + 1 < w).then(|| i + 1), (y > 0).then(|| i - w), (y + 1 < 1000).then(|| i + w)];
+            for n in near.into_iter().flatten() {
+                if !seen[n] && bright(n) {
+                    seen[n] = true;
+                    todo.push(n);
+                }
+            }
+        }
+        if size >= 25 {
+            fills.push(size as f32 / ((right - left + 1) * (bottom - top + 1)) as f32);
+        }
+    }
+    assert!(fills.len() >= 10, "{}", fills.len());
+    let mean = fills.iter().sum::<f32>() / fills.len() as f32;
+    assert!(mean < 0.87, "{mean}");
+}
+
+/// Clouds worked out in blocks and copied would repeat from pixel to pixel.
+#[test]
+fn clouds_are_smooth_not_blocky() {
+    let gpu = gpu();
+    let mut sky = settled(&gpu, 1, sound(0.8), Quality::Medium);
+    let pixels = frame(&gpu, &mut sky, [1920, 1080]);
+    let (mut same, mut all) = (0, 0);
+    for y in 300..400 {
+        for x in 600..1300 {
+            let (a, b) = (pixels[y * 1920 + x], pixels[y * 1920 + x + 1]);
+            if light(&a) > 0.03 {
+                all += 1;
+                same += usize::from(a == b);
+            }
+        }
+    }
+    assert!(all > 1000 && same * 4 < all, "{same} of {all}");
 }
 
 #[test]
@@ -255,7 +312,7 @@ fn every_quality_draws_every_view() {
     for view in 0..3 {
         let mut sky = settled(&gpu, view, sound(0.5), Quality::Medium);
         for quality in [Quality::Low, Quality::High, Quality::Medium] {
-            sky.set_quality(quality);
+            sky.set_quality(&gpu.device, quality);
             sky.update(&sound(0.5), DT);
             assert!(lit(&frame(&gpu, &mut sky, SIZE)) >= 300, "view {view} at {quality:?}");
         }

@@ -1,5 +1,5 @@
-// Three parts: soft clouds, worked out once for each block of pixels; the sky
-// behind the stars, with the hills; and the stars, one square each.
+// Three parts: soft clouds, worked out coarsely and smoothly enlarged; the sky
+// behind the stars, with the hills; and the stars, one round dot each.
 // `p` is in window heights: x from the middle, y up from the bottom.
 struct Uniforms {
     frame: vec4f,  // width, height, phase, rotation
@@ -12,6 +12,7 @@ struct Uniforms {
 }
 @group(0) @binding(0) var<uniform> u: Uniforms;
 @group(1) @binding(0) var clouds: texture_2d<f32>;
+@group(1) @binding(1) var smooth_clouds: sampler;
 
 const TAU = 6.2831853;
 // The point above the window the star field turns about.
@@ -145,7 +146,7 @@ fn aurora(at: vec2f) -> vec3f {
         // Each curtain fades in and out along the sky, so it is a ribbon, not a wall.
         let here = smoothstep(0.3, 0.65, noise(vec2f(at.x * 1.3 + f * 9.0, f) + round_trip, 87u));
         let ray = noise(vec2f(at.x * 30.0 + f * 11.0, 0.0) + round_trip * 6.0, 88u + i);
-        let stripes = 1.0 - 0.5 * u.sound.y * step(0.0, sin(at.x * 400.0 + 40.0 * u.frame.z));
+        let stripes = 1.0 - 0.25 * u.sound.y * (1.0 + sin(at.x * 260.0 + 40.0 * u.frame.z));
         let height = clamp(above / (2.2 * tall), 0.0, 1.0);
         let colour = mix(hsl(140.0 + swing, 0.9, 0.55), hsl(285.0 + swing, 0.85, 0.55), height);
         light += colour * shape * (0.2 + 0.8 * here) * (0.15 + 1.6 * ray * ray) * stripes;
@@ -158,17 +159,15 @@ fn shooting_star(p: vec2f) -> vec3f {
     if (age < 0.0) {
         return vec3f(0.0);
     }
-    // In blocks, so the streak is made of pixels like the rest.
-    let block = max(2.0, round(u.frame.y * 0.004)) / u.frame.y;
-    let at = (floor(p / block) + 0.5) * block;
     let along = u.meteor.zw;
     let head = age / 0.8;
-    let t = clamp(dot(at - u.meteor.xy, along) / dot(along, along), max(0.0, head - 0.35), min(1.0, head));
-    if (distance(at, u.meteor.xy + along * t) > block * 0.7) {
-        return vec3f(0.0);
-    }
+    let t = clamp(dot(p - u.meteor.xy, along) / dot(along, along), max(0.0, head - 0.35), min(1.0, head));
+    let off = distance(p, u.meteor.xy + along * t) * u.frame.y;
     let tail = clamp(1.0 - (head - t) / 0.35, 0.0, 1.0);
-    return vec3f(1.0, 0.95, 0.85) * tail * tail * (1.0 - head * head) * 1.6;
+    // Thinning towards its end, with a soft glow round it.
+    let half = u.frame.y * 0.0016 * (0.35 + 0.65 * tail);
+    let line = clamp(half - off + 0.5, 0.0, 1.0) + 0.25 * exp(-off / (half * 3.0));
+    return vec3f(1.0, 0.95, 0.85) * line * tail * tail * (1.0 - head * head) * 1.6;
 }
 
 // How high the black hills and spruces reach at `x`: between 0.06 and 0.22.
@@ -196,9 +195,13 @@ fn at_pixel(pixel: vec2f) -> vec2f {
     return vec2f(pixel.x - u.frame.x * 0.5, u.frame.y - pixel.y) / u.frame.y;
 }
 
-fn below_ground(p: vec2f) -> bool {
+// How much of this pixel the hills hide: partly, along their edge.
+fn hidden(p: vec2f) -> f32 {
     // Nothing reaches higher than 0.22, so most pixels need no noise.
-    return p.y < 0.23 && p.y < ground(p.x);
+    if (p.y >= 0.23) {
+        return 0.0;
+    }
+    return clamp((ground(p.x) - p.y) * u.frame.y + 0.5, 0.0, 1.0);
 }
 
 // One texel here is one block of the screen.
@@ -219,13 +222,15 @@ fn cloud(@builtin(position) position: vec4f) -> @location(0) vec4f {
 @fragment
 fn backdrop(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let p = at_pixel(position.xy);
-    if (below_ground(p)) {
+    let hill = hidden(p);
+    if (hill >= 1.0) {
         return vec4f(0.0, 0.0, 0.0, 1.0);
     }
-    let light = shooting_star(p) + textureLoad(clouds, vec2i(position.xy / u.extra.y), 0).rgb;
+    let across = vec2f(textureDimensions(clouds)) * u.extra.y;
+    let light = shooting_star(p) + textureSampleLevel(clouds, smooth_clouds, position.xy / across, 0.0).rgb;
     // #05040a, a little bluer towards the horizon.
     let background = vec3f(0.0015, 0.0012, 0.003) + vec3f(0.001, 0.003, 0.012) * exp(-p.y * 4.0);
-    return vec4f(background + cooled(light), 1.0);
+    return vec4f((background + cooled(light)) * (1.0 - hill), 1.0);
 }
 
 struct Star {
@@ -238,13 +243,15 @@ struct Star {
 struct Placed {
     @builtin(position) position: vec4f,
     @location(0) light: vec3f,
+    @location(1) from_middle: vec2f, // in pixels
+    @location(2) @interpolate(flat) radius: f32,
 }
 
 @vertex
 fn star(@builtin(vertex_index) i: u32, s: Star) -> Placed {
     var corners = array<vec2f, 6>(
-        vec2f(0.0, 0.0), vec2f(1.0, 0.0), vec2f(0.0, 1.0),
-        vec2f(0.0, 1.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0),
+        vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0),
+        vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
     );
     let size = s.look.x;
     let layer = u32(s.look.w);
@@ -263,9 +270,13 @@ fn star(@builtin(vertex_index) i: u32, s: Star) -> Placed {
         bright *= (0.45 + 0.75 * u.sound.x) * (0.7 + 0.8 * u.sound.y);
     }
     let swell = 1.0 + 0.6 * u.sound.x * step(0.6, size);
-    // Drawn square to the screen, on whole pixels.
-    let n = max(1.0, round(sides[layer] * u.frame.y * (0.7 + 0.6 * size) * swell));
-    var pixel = round(to_pixel(centre) - n * 0.5) + corners[i] * n;
+    // A round dot; under a pixel across it is as much fainter instead.
+    let wanted = sides[layer] * u.frame.y * (0.8 + 0.7 * size) * swell;
+    let n = max(1.0, wanted);
+    bright *= min(1.0, wanted * wanted);
+    // Room for the smooth edge and a faint glow.
+    let reach = corners[i] * (n * 1.3 + 1.0);
+    var pixel = to_pixel(centre) + reach;
     // Nothing to draw: fold the square away.
     if (shown <= 0.0) {
         pixel = vec2f(-10.0);
@@ -278,13 +289,15 @@ fn star(@builtin(vertex_index) i: u32, s: Star) -> Placed {
     var out: Placed;
     out.position = vec4f(pixel.x / u.frame.x * 2.0 - 1.0, 1.0 - pixel.y / u.frame.y * 2.0, 0.0, 1.0);
     out.light = cooled(light);
+    out.from_middle = reach;
+    out.radius = n * 0.5;
     return out;
 }
 
 @fragment
 fn star_light(in: Placed) -> @location(0) vec4f {
-    if (below_ground(at_pixel(in.position.xy))) {
-        discard;
-    }
-    return vec4f(in.light, 1.0);
+    let d = length(in.from_middle);
+    let core = clamp(in.radius - d + 0.5, 0.0, 1.0);
+    let glow = 0.18 * max(0.0, 1.0 - d / (in.radius * 2.6 + 1.0));
+    return vec4f(in.light * (core + glow) * (1.0 - hidden(at_pixel(in.position.xy))), 1.0);
 }

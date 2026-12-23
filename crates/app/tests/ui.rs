@@ -27,7 +27,13 @@ fn keys_map_to_actions() {
     assert_eq!(key_action(&Key::Named(NamedKey::Escape)), Some(Action::LeaveFullscreen));
     assert_eq!(key("4"), Some(Action::SelectEffect(EffectId::NightSky)));
     assert_eq!(key("5"), Some(Action::SelectEffect(EffectId::Stardust)));
-    assert_eq!(key("2"), None);
+    assert_eq!(key("2"), Some(Action::SelectEffect(EffectId::Fireflies)));
+    assert_eq!(key("3"), Some(Action::SelectEffect(EffectId::Fireworks)));
+    assert_eq!(key("6"), Some(Action::SelectEffect(EffectId::Ripples)));
+    assert_eq!(key("7"), Some(Action::SelectEffect(EffectId::Tunnel)));
+    assert_eq!(key("8"), Some(Action::SelectEffect(EffectId::Kaleidoscope)));
+    assert_eq!(key("9"), Some(Action::SelectEffect(EffectId::Maze)));
+    assert_eq!(key("0"), None);
 }
 
 fn fired(hint: &mut SlowHint, frame: f32, seconds: f32, quality: Quality) -> usize {

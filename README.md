@@ -10,18 +10,30 @@
 
 - **Listens to system audio** through PipeWire. The microphone is opened only if you choose it.
 - **Abyss**, an endless spiral tunnel: bass thickens and brightens the rings, mids ripple their edges, highs throw sparks, and the colour follows the tone of the sound.
+- **Fireflies**: warm points of light drifting in the dark. Bass pushes the swarm apart, treble makes single ones flash, and silence slows them down.
+- **Fireworks**: every strong beat bursts into sparks over a dark horizon, bigger for a stronger beat; a jump in loudness sets off a salvo, and calm music still gets a small burst now and then.
+- **Ripples**: rain on dark water. Bass makes wide rings, treble brings more drops, and silence leaves one slow drop at a time.
+- **Tunnel**: rings of light flying towards you at the music's tempo. Bass widens them, a beat lights them up, and silence leaves a slow glide.
+- **Kaleidoscope**: a mirrored pattern that keeps reshaping itself. Mids drive the change, bass opens it, treble turns the colours, and now and then a beat changes the number of mirrors.
 - **Night sky**: stars, the Milky Way and an aurora over dark hills, fading from one into the next. Bass swells the stars and lengthens the aurora, beats send a ring of light across and sometimes a shooting star, and silence leaves a calm blue night.
-- **Stardust**, a dancer made of thousands of glowing pixels: she moves to the tempo of the music using real dancers' motion capture, bursts into a cloud when the sound surges and settles into dust in silence.
+- **Stardust**, a dancer made of thousands of glowing points of light: she moves to the tempo of the music using real dancers' motion capture, bursts into a cloud when the sound surges and settles into dust in silence.
+- **Maze**: a run through endless corridors of milky light, seen by the runner. The tempo sets the pace, turns start on the beat, a jump in loudness sends you sprinting, and silence slows to a stroll.
 - **Flash limiter** that cannot be switched off.
 - Sensitivity, picture delay (for Bluetooth headphones), three quality levels, full screen.
 - English and Polish interface.
 - Written in Rust on `wgpu`: Vulkan, with an OpenGL fallback.
 
+![Fireflies, fireworks and ripples](docs/media/tour1.webp)
+
+![Tunnel and kaleidoscope](docs/media/tour2.webp)
+
+![Running through the maze of light](docs/media/maze.webp)
+
 ![Night sky: stars, then the Milky Way, then the aurora](docs/media/night-sky.webp)
 
-![Stardust, the pixel dancer, bursting into a cloud and gathering again](docs/media/stardust.webp)
+![Stardust, the dancer of light, bursting into a cloud and gathering again](docs/media/stardust.webp)
 
-Fireflies and Fireworks are planned, and so are Windows and Android. Stardust finds the beat in music with a clear rhythm; expect her steps to follow it closely rather than perfectly.
+Windows and Android are planned. Stardust finds the beat in music with a clear rhythm; expect her steps to follow it closely rather than perfectly.
 
 ## Install
 
@@ -45,8 +57,14 @@ Move the mouse to bring up the bar. It hides after 3 seconds.
 | Key | Action |
 |---|---|
 | `1` | Abyss |
+| `2` | Fireflies |
+| `3` | Fireworks |
 | `4` | Night sky |
 | `5` | Stardust |
+| `6` | Ripples |
+| `7` | Tunnel |
+| `8` | Kaleidoscope |
+| `9` | Maze |
 | `F` | full screen on or off |
 | `Esc` | leave full screen |
 
@@ -79,7 +97,7 @@ The rendering tests need a graphics adapter (a software one such as Mesa's lavap
 |---|---|
 | `crates/audio` | captures sound |
 | `crates/analysis` | bands, beats, tempo, loudness |
-| `crates/effects` | Abyss, Night sky, Stardust, bloom, flash limiter |
+| `crates/effects` | Abyss, Fireflies, Fireworks, Night sky, Stardust, Ripples, Tunnel, Kaleidoscope, Maze, bloom, flash limiter |
 | `crates/app` | window, controls, settings |
 
 ## Acknowledgments

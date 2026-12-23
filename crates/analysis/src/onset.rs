@@ -3,6 +3,9 @@
 use std::collections::VecDeque;
 
 const MIN_BEAT_GAP: f64 = 0.12;
+/// Attacks are measured over steps of this length, however often the screen asks,
+/// so a beat is as strong at 144 Hz as at 60.
+const STEP: f32 = 1.0 / 60.0;
 const SURGE_COOLDOWN: f64 = 4.0;
 const RECENT: f64 = 0.5;
 const BEFORE: f64 = 4.0;
@@ -10,6 +13,7 @@ const BEFORE: f64 = 4.0;
 #[derive(Default)]
 pub(crate) struct Onsets {
     now: f64,
+    waiting: f32,
     bins: Vec<f32>,
     flux: VecDeque<(f64, f32)>,
     rms: VecDeque<(f64, f32)>,
@@ -27,6 +31,12 @@ impl Onsets {
     /// `bass_bins` are the bass magnitudes, `reference` the recent band peak.
     pub(crate) fn beat(&mut self, bass_bins: &[f32], reference: f32, dt: f32) -> f32 {
         self.now += dt as f64;
+        self.waiting += dt;
+        if self.waiting < STEP - 0.001 {
+            return 0.0;
+        }
+        // A long frame counts as one step; what is left over carries to the next.
+        self.waiting = (self.waiting - STEP).min(STEP);
         self.bins.resize(bass_bins.len(), 0.0);
         let rise: f32 =
             bass_bins.iter().zip(&self.bins).map(|(new, old)| (new - old).max(0.0).powi(2)).sum();

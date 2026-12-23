@@ -11,6 +11,8 @@ struct Uniforms {
 struct Out {
     @builtin(position) position: vec4f,
     @location(0) color: vec3f,
+    @location(1) from_middle: vec2f, // in screen pixels
+    @location(2) @interpolate(flat) radius: f32,
 }
 
 const DISTANCE = 3.9;
@@ -18,8 +20,8 @@ const EYE_HEIGHT = 1.0;
 /// Half the height of the view at the dancer, in metres.
 const HALF_HEIGHT = 1.2;
 const HALF_WIDTH = 1.3;
-/// Half the side of one pixel, in metres.
-const SIDE = 0.0065;
+/// Radius of one dot, in metres.
+const RADIUS = 0.0062;
 
 fn colour(hue: f32, saturation: f32, lightness: f32) -> vec3f {
     let k = (vec3f(0.0, 8.0, 4.0) + hue / 30.0) % vec3f(12.0);
@@ -51,9 +53,11 @@ fn vertex(
     let focal = DISTANCE / max(HALF_HEIGHT, HALF_WIDTH / aspect);
     let centre = vec2f(x * focal / aspect, y * focal) / z;
     // Never thinner than a screen pixel and a half.
-    let size = SIDE * select(u.swell, 1.0, shade < 0.0);
-    let half_pixels = max(0.75, size * focal / z * u.size.y * 0.5);
-    let offset = corners[index] * half_pixels * 2.0 / u.size;
+    let size = RADIUS * select(u.swell, 1.0, shade < 0.0);
+    let radius = max(0.75, size * focal / z * u.size.y * 0.5);
+    // Room for the smooth edge and the glow round the dot.
+    let reach = corners[index] * (radius * 2.0 + 1.0);
+    let offset = reach * 2.0 / u.size;
 
     let on_floor = shade < 0.0;
     let brightness = abs(shade);
@@ -67,10 +71,16 @@ fn vertex(
     var out: Out;
     out.position = vec4f(centre + offset, 0.0, 1.0);
     out.color = color;
+    out.from_middle = reach;
+    out.radius = radius;
     return out;
 }
 
 @fragment
 fn fragment(in: Out) -> @location(0) vec4f {
-    return vec4f(in.color, 1.0);
+    let d = length(in.from_middle);
+    // A bright round heart, brighter at its middle, in a soft glow.
+    let core = clamp(in.radius - d + 0.5, 0.0, 1.0) * (1.25 - 0.5 * min(1.0, d / in.radius));
+    let fade = max(0.0, 1.0 - d / (in.radius * 2.0 + 1.0));
+    return vec4f(in.color * (core + 0.22 * fade * fade), 1.0);
 }

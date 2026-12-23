@@ -201,3 +201,22 @@ fn dancer_stays_in_a_wide_frame() {
         assert_eq!(cut, 0, "cut off after {:.1} s", step as f32 * DT);
     }
 }
+
+/// Flat squares repeat the same value from pixel to pixel; soft round dots do not.
+#[test]
+fn dots_are_soft_at_4k() {
+    let gpu = gpu();
+    let mut dancer = Stardust::new(&gpu.device, 42, Quality::Medium).unwrap();
+    for _ in 0..60 {
+        dancer.update(&sound(0.5), 1.0 / 60.0);
+    }
+    let pixels = frame(&gpu, &mut dancer, [3840, 2160]);
+    let (mut same, mut all) = (0, 0);
+    for (i, pair) in pixels.windows(2).enumerate() {
+        if i % 3840 != 3839 && pair[0][0] + pair[0][1] + pair[0][2] > 0.05 {
+            all += 1;
+            same += usize::from(pair[0] == pair[1]);
+        }
+    }
+    assert!(all > 10_000 && same * 3 < all, "{same} of {all}");
+}

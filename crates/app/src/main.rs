@@ -9,7 +9,9 @@ use glimmerbeat::{
     ui::{Action, BarVisibility, SlowHint, Ui, key_action},
 };
 use glimmerbeat_analysis::FeatureDelay;
-use glimmerbeat_effects::{Effect, EffectId, abyss::Abyss, post::PostChain, sky::NightSky, stardust::Stardust};
+use glimmerbeat_effects::{Effect, EffectId, Quality, abyss::Abyss, post::PostChain, sky::NightSky, stardust::Stardust};
+use glimmerbeat_effects::{fireflies::Fireflies, fireworks::Fireworks, ripples::Ripples, sprites::SpriteEffect};
+use glimmerbeat_effects::{kaleidoscope::Kaleidoscope, maze::MazeRun, tunnel::Tunnel};
 use std::{path::PathBuf, process::ExitCode, sync::Arc, time::Duration, time::Instant};
 use winit::{
     application::ApplicationHandler,
@@ -49,10 +51,9 @@ impl Stats {
 struct Running {
     window: Arc<Window>,
     gpu: Gpu,
-    abyss: Abyss,
-    sky: NightSky,
-    /// `None` if the dancer could not be loaded.
-    stardust: Option<Stardust>,
+    /// In the order of their keys; the Abyss first. The dancer is missing
+    /// if it could not be loaded.
+    effects: Vec<Box<dyn Effect>>,
     post: PostChain,
     audio: AudioControl,
     delay: FeatureDelay,
@@ -86,11 +87,8 @@ impl Running {
         self.delay.push(seconds, features);
         let delayed = self.delay.sample(seconds, f64::from(self.settings.delay_ms) / 1000.0);
         let features = self.settings.apply(delayed);
-        let effect: &mut dyn Effect = match &mut self.stardust {
-            Some(stardust) if self.settings.effect == EffectId::Stardust => stardust,
-            _ if self.settings.effect == EffectId::NightSky => &mut self.sky,
-            _ => &mut self.abyss,
-        };
+        let chosen = self.effects.iter().position(|e| e.id() == self.settings.effect).unwrap_or(0);
+        let effect = &mut self.effects[chosen];
         effect.update(&features, dt);
         self.ui.slow_hint |= self.hint.update(dt, self.settings.quality);
 
@@ -111,9 +109,8 @@ impl Running {
         });
         if quality != self.settings.quality {
             self.post.set_quality(&self.gpu.device, self.settings.quality);
-            self.sky.set_quality(self.settings.quality);
-            if let Some(stardust) = &mut self.stardust {
-                stardust.set_quality(&self.gpu.device, self.settings.quality);
+            for effect in &mut self.effects {
+                effect.set_quality(&self.gpu.device, self.settings.quality);
             }
         }
         self.gpu.queue.submit([encoder.finish()]);
@@ -138,8 +135,7 @@ impl Running {
             Action::ToggleFullscreen => self.set_fullscreen(self.window.fullscreen().is_none()),
             Action::LeaveFullscreen => self.set_fullscreen(false),
             Action::SelectEffect(effect) => {
-                let available = effect != EffectId::Stardust || self.stardust.is_some();
-                if available && effect != self.settings.effect {
+                if self.ui.available.contains(&effect) && effect != self.settings.effect {
                     self.settings.effect = effect;
                     self.unsaved = Some(Instant::now());
                 }
@@ -163,6 +159,25 @@ impl Running {
             eprintln!("Glimmerbeat: cannot save settings: {error}");
         }
     }
+}
+
+/// Every effect that loads, in the order of their keys.
+fn effects(device: &wgpu::Device, seed: u64, quality: Quality) -> Vec<Box<dyn Effect>> {
+    let mut effects: Vec<Box<dyn Effect>> = vec![
+        Box::new(Abyss::new(device, seed)),
+        Box::new(SpriteEffect::new(device, EffectId::Fireflies, Fireflies::new(seed, quality))),
+        Box::new(SpriteEffect::new(device, EffectId::Fireworks, Fireworks::new(seed, quality))),
+        Box::new(NightSky::new(device, seed, quality)),
+    ];
+    match Stardust::new(device, seed, quality) {
+        Ok(dancer) => effects.push(Box::new(dancer)),
+        Err(error) => eprintln!("Glimmerbeat: no dancer: {error}"),
+    }
+    effects.push(Box::new(SpriteEffect::new(device, EffectId::Ripples, Ripples::new(seed, quality))));
+    effects.push(Box::new(SpriteEffect::new(device, EffectId::Tunnel, Tunnel::new(seed, quality))));
+    effects.push(Box::new(SpriteEffect::new(device, EffectId::Kaleidoscope, Kaleidoscope::new(seed, quality))));
+    effects.push(Box::new(MazeRun::new(device, seed, quality)));
+    effects
 }
 
 #[derive(Default)]
@@ -204,15 +219,11 @@ impl ApplicationHandler for App {
         let settings = settings_path.as_deref().map(Settings::load).unwrap_or_default();
         let system_language = Language::from_locale(sys_locale::get_locale().as_deref());
         let seed = std::process::id().into();
-        let stardust = Stardust::new(&gpu.device, seed, settings.quality)
-            .inspect_err(|error| eprintln!("Glimmerbeat: no dancer: {error}"))
-            .ok();
+        let effects = effects(&gpu.device, seed, settings.quality);
         let mut ui = Ui::new(system_language);
-        ui.stardust_available = stardust.is_some();
+        ui.available = effects.iter().map(|e| e.id()).collect();
         self.running = Some(Running {
-            abyss: Abyss::new(&gpu.device, seed),
-            sky: NightSky::new(&gpu.device, seed, settings.quality),
-            stardust,
+            effects,
             post: PostChain::new(&gpu.device, gpu.config.format, size, settings.quality),
             overlay: Overlay::new(&window, &gpu),
             ui,

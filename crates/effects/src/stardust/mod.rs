@@ -163,16 +163,16 @@ impl Stardust {
             particles: Vec::new(),
         })
     }
-
-    pub fn set_quality(&mut self, device: &wgpu::Device, quality: Quality) {
-        self.state.resize(particle_count(quality));
-        self.instances = instance_buffer(device, quality);
-    }
 }
 
 impl Effect for Stardust {
     fn id(&self) -> EffectId {
         EffectId::Stardust
+    }
+
+    fn set_quality(&mut self, device: &wgpu::Device, quality: Quality) {
+        self.state.resize(particle_count(quality));
+        self.instances = instance_buffer(device, quality);
     }
 
     fn update(&mut self, features: &AudioFeatures, dt: f32) {

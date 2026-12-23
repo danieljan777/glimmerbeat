@@ -2,7 +2,14 @@
 
 pub mod abyss;
 pub mod post;
+pub mod fireflies;
+pub mod fireworks;
+pub mod kaleidoscope;
+pub mod maze;
+pub mod ripples;
 pub mod sky;
+pub mod sprites;
+pub mod tunnel;
 pub mod stardust;
 
 use glimmerbeat_analysis::AudioFeatures;
@@ -16,6 +23,10 @@ pub enum EffectId {
     Fireworks,
     NightSky,
     Stardust,
+    Ripples,
+    Tunnel,
+    Kaleidoscope,
+    Maze,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +39,8 @@ pub enum Quality {
 pub trait Effect {
     fn id(&self) -> EffectId;
     fn update(&mut self, features: &AudioFeatures, dt: f32);
+    /// Effects with nothing to thin out ignore it.
+    fn set_quality(&mut self, _device: &wgpu::Device, _quality: Quality) {}
     fn render(
         &mut self,
         queue: &wgpu::Queue,

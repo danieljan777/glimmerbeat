@@ -39,8 +39,14 @@ pub fn key_action(key: &Key) -> Option<Action> {
         Key::Named(NamedKey::Escape) => Some(Action::LeaveFullscreen),
         Key::Character(c) => match c.as_str() {
             "1" => Some(Action::SelectEffect(EffectId::Abyss)),
+            "2" => Some(Action::SelectEffect(EffectId::Fireflies)),
+            "3" => Some(Action::SelectEffect(EffectId::Fireworks)),
             "4" => Some(Action::SelectEffect(EffectId::NightSky)),
             "5" => Some(Action::SelectEffect(EffectId::Stardust)),
+            "6" => Some(Action::SelectEffect(EffectId::Ripples)),
+            "7" => Some(Action::SelectEffect(EffectId::Tunnel)),
+            "8" => Some(Action::SelectEffect(EffectId::Kaleidoscope)),
+            "9" => Some(Action::SelectEffect(EffectId::Maze)),
             "f" | "F" => Some(Action::ToggleFullscreen),
             _ => None,
         },
@@ -52,7 +58,13 @@ fn effect_name(effect: EffectId) -> Text {
     match effect {
         EffectId::Stardust => Text::Stardust,
         EffectId::NightSky => Text::NightSky,
-        _ => Text::Abyss,
+        EffectId::Fireflies => Text::Fireflies,
+        EffectId::Fireworks => Text::Fireworks,
+        EffectId::Ripples => Text::Ripples,
+        EffectId::Tunnel => Text::Tunnel,
+        EffectId::Kaleidoscope => Text::Kaleidoscope,
+        EffectId::Maze => Text::Maze,
+        EffectId::Abyss => Text::Abyss,
     }
 }
 
@@ -92,14 +104,14 @@ pub struct Ui {
     pub slow_hint: bool,
     /// Set while drawing: something is under the pointer or open.
     pub busy: bool,
-    /// False if the dancer's motions could not be loaded.
-    pub stardust_available: bool,
+    /// The effects that loaded, in the order of their keys.
+    pub available: Vec<EffectId>,
     settings_open: bool,
 }
 
 impl Ui {
     pub fn new(system_language: Language) -> Self {
-        Self { system_language, bar_visible: false, slow_hint: false, busy: false, stardust_available: true, settings_open: false }
+        Self { system_language, bar_visible: false, slow_hint: false, busy: false, available: Vec::new(), settings_open: false }
     }
 
     pub fn show(&mut self, ctx: &egui::Context, settings: &mut Settings, status: &AudioStatus) -> Vec<Action> {
@@ -121,11 +133,7 @@ impl Ui {
                             egui::ComboBox::from_id_salt("effect")
                                 .selected_text(t(effect_name(settings.effect)))
                                 .show_ui(ui, |ui| {
-                                    let mut effects = vec![EffectId::Abyss, EffectId::NightSky];
-                                    if self.stardust_available {
-                                        effects.push(EffectId::Stardust);
-                                    }
-                                    for effect in effects {
+                                    for &effect in &self.available {
                                         let chosen = effect == settings.effect;
                                         if ui.selectable_label(chosen, t(effect_name(effect))).clicked() {
                                             actions.push(Action::SelectEffect(effect));

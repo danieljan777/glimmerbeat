@@ -58,7 +58,13 @@ impl Settings {
             effect: match self.effect {
                 EffectId::Stardust => "stardust",
                 EffectId::NightSky => "night-sky",
-                _ => "abyss",
+                EffectId::Fireflies => "fireflies",
+                EffectId::Fireworks => "fireworks",
+                EffectId::Ripples => "ripples",
+                EffectId::Tunnel => "tunnel",
+                EffectId::Kaleidoscope => "kaleidoscope",
+                EffectId::Maze => "maze",
+                EffectId::Abyss => "abyss",
             }
             .into(),
         }
@@ -83,6 +89,12 @@ impl Settings {
             effect: match file.effect.as_str() {
                 "stardust" => EffectId::Stardust,
                 "night-sky" => EffectId::NightSky,
+                "fireflies" => EffectId::Fireflies,
+                "fireworks" => EffectId::Fireworks,
+                "ripples" => EffectId::Ripples,
+                "tunnel" => EffectId::Tunnel,
+                "kaleidoscope" => EffectId::Kaleidoscope,
+                "maze" => EffectId::Maze,
                 _ => EffectId::Abyss,
             },
         }
